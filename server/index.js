@@ -7,11 +7,20 @@ const prisma = new PrismaClient();
 const app = express();
 const port = process.env.PORT || 4001;
 
-// Middleware
-app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:3001' }));
+/* ================= MIDDLEWARE ================= */
+
+// ✅ FIXED CORS (THIS WAS THE ISSUE)
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+    credentials: true,
+  })
+);
+
 app.use(express.json());
 
-// Test database connection
+/* ================= DATABASE CHECK ================= */
+
 (async () => {
   try {
     await prisma.$connect();
@@ -21,7 +30,8 @@ app.use(express.json());
   }
 })();
 
-// Health check
+/* ================= HEALTH CHECK ================= */
+
 app.get('/', (req, res) => {
   res.json({
     message: 'Analytics API Server',
@@ -30,10 +40,12 @@ app.get('/', (req, res) => {
   });
 });
 
-// Analytics routes
+/* ================= ROUTES ================= */
+
 app.use('/api/analytics', require('./src/routes/analytics.routes'));
 
-// Error handling middleware
+/* ================= ERROR HANDLER ================= */
+
 app.use((err, req, res, next) => {
   console.error('Error:', err);
   res.status(500).json({
@@ -43,12 +55,15 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Graceful shutdown
+/* ================= GRACEFUL SHUTDOWN ================= */
+
 process.on('SIGINT', async () => {
   console.log('\nShutting down Analytics server...');
   await prisma.$disconnect();
   process.exit(0);
 });
+
+/* ================= START SERVER ================= */
 
 app.listen(port, () => {
   console.log(`✓ Analytics server running on http://localhost:${port}`);
@@ -59,4 +74,3 @@ app.listen(port, () => {
     console.log('✓ Using DATABASE_URL from environment');
   }
 });
-

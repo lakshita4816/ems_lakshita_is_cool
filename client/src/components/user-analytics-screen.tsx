@@ -1,253 +1,171 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useEffect, useState } from 'react';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './ui/table';
-import { Badge } from './ui/badge';
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { Users, UserCheck, UserX } from 'lucide-react';
+import { apiGet } from '@/lib/api';
 
-const loginsData = [
-  { date: 'Dec 17', count: 234 },
-  { date: 'Dec 18', count: 289 },
-  { date: 'Dec 19', count: 267 },
-  { date: 'Dec 20', count: 312 },
-  { date: 'Dec 21', count: 298 },
-  { date: 'Dec 22', count: 276 },
-  { date: 'Dec 23', count: 341 },
-];
+/* ================= TYPES ================= */
 
-const registrationsData = [
-  { date: 'Dec 17', count: 45 },
-  { date: 'Dec 18', count: 52 },
-  { date: 'Dec 19', count: 48 },
-  { date: 'Dec 20', count: 61 },
-  { date: 'Dec 21', count: 58 },
-  { date: 'Dec 22', count: 54 },
-  { date: 'Dec 23', count: 67 },
-];
+type DailyStat = {
+  date: string;
+  logins: number;
+  registrations: number;
+  password_changes: number;
+};
 
-const passwordChangesData = [
-  { date: 'Dec 17', count: 12 },
-  { date: 'Dec 18', count: 8 },
-  { date: 'Dec 19', count: 15 },
-  { date: 'Dec 20', count: 10 },
-  { date: 'Dec 21', count: 14 },
-  { date: 'Dec 22', count: 9 },
-  { date: 'Dec 23', count: 11 },
-];
+type UserAnalyticsResponse = {
+  success: boolean;
+  data: {
+    daily_stats: DailyStat[];
+    guest_vs_registered: {
+      guest: number;
+      registered: number;
+      total: number;
+    };
+  };
+};
 
-const activityData = [
-  { date: '2024-12-23', event: 'User Login', count: 341, userType: 'Registered', authProvider: 'EMAIL', passwordChangedAt: '2024-11-15' },
-  { date: '2024-12-23', event: 'User Login', count: 189, userType: 'Registered', authProvider: 'GOOGLE', passwordChangedAt: 'N/A' },
-  { date: '2024-12-23', event: 'New Registration', count: 67, userType: 'Guest', authProvider: 'EMAIL', passwordChangedAt: 'Never' },
-  { date: '2024-12-23', event: 'Password Change', count: 11, userType: 'Registered', authProvider: 'EMAIL', passwordChangedAt: '2024-12-23' },
-  { date: '2024-12-22', event: 'User Login', count: 276, userType: 'Registered', authProvider: 'EMAIL', passwordChangedAt: '2024-10-08' },
-  { date: '2024-12-22', event: 'User Login', count: 143, userType: 'Registered', authProvider: 'GOOGLE', passwordChangedAt: 'N/A' },
-  { date: '2024-12-22', event: 'New Registration', count: 54, userType: 'Guest', authProvider: 'EMAIL', passwordChangedAt: 'Never' },
-  { date: '2024-12-22', event: 'Password Change', count: 9, userType: 'Registered', authProvider: 'EMAIL', passwordChangedAt: '2024-12-22' },
-  { date: '2024-12-21', event: 'User Login', count: 298, userType: 'Registered', authProvider: 'EMAIL', passwordChangedAt: '2024-09-20' },
-  { date: '2024-12-21', event: 'New Registration', count: 58, userType: 'Guest', authProvider: 'GOOGLE', passwordChangedAt: 'N/A' },
-];
+/* ================= COMPONENT ================= */
 
 export function UserAnalyticsScreen() {
+  const [stats, setStats] = useState<DailyStat[]>([]);
+  const [split, setSplit] =
+    useState<UserAnalyticsResponse['data']['guest_vs_registered'] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const res = await apiGet<UserAnalyticsResponse>(
+          '/api/analytics/users' // ✅ FIXED
+        );
+
+        if (res.success) {
+          setStats(res.data.daily_stats);
+          setSplit(res.data.guest_vs_registered);
+        }
+      } catch (err) {
+        console.error('User analytics error:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadData();
+  }, []);
+
+  if (loading) {
+    return <div className="text-sm text-gray-500">Loading user analytics…</div>;
+  }
+
+  if (!split) {
+    return <div className="text-sm text-red-600">Failed to load analytics</div>;
+  }
+
   return (
     <div className="space-y-6">
-      <Card className="border-gray-200">
-        <CardContent className="pt-6">
-          <div className="grid grid-cols-5 gap-4">
-            <div>
-              <label className="text-sm text-gray-600 mb-2 block font-medium">Date Range</label>
-              <Select defaultValue="last7days">
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="last7days">Last 7 Days</SelectItem>
-                  <SelectItem value="last30days">Last 30 Days</SelectItem>
-                  <SelectItem value="last90days">Last 90 Days</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm text-gray-600 mb-2 block font-medium">Country</label>
-              <Select defaultValue="all">
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Countries</SelectItem>
-                  <SelectItem value="us">United States</SelectItem>
-                  <SelectItem value="uk">United Kingdom</SelectItem>
-                  <SelectItem value="ca">Canada</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm text-gray-600 mb-2 block font-medium">City</label>
-              <Select defaultValue="all">
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Cities</SelectItem>
-                  <SelectItem value="nyc">New York</SelectItem>
-                  <SelectItem value="sf">San Francisco</SelectItem>
-                  <SelectItem value="la">Los Angeles</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm text-gray-600 mb-2 block font-medium">User Type</label>
-              <Select defaultValue="all">
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Users</SelectItem>
-                  <SelectItem value="guest">Guest</SelectItem>
-                  <SelectItem value="registered">Registered</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm text-gray-600 mb-2 block font-medium">Authorization Provider</label>
-              <Select defaultValue="all">
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Providers</SelectItem>
-                  <SelectItem value="email">EMAIL</SelectItem>
-                  <SelectItem value="google">GOOGLE</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
+      {/* USER SPLIT */}
       <div className="grid grid-cols-3 gap-4">
-        <Card className="border-gray-200">
-          <CardHeader>
-            <CardTitle className="text-base">Logins Per Day</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={loginsData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="date" stroke="#6b7280" tick={{ fontSize: 12 }} />
-                <YAxis stroke="#6b7280" tick={{ fontSize: 12 }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                  }}
-                />
-                <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card className="border-gray-200">
-          <CardHeader>
-            <CardTitle className="text-base">Registrations Per Day</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={registrationsData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="date" stroke="#6b7280" tick={{ fontSize: 12 }} />
-                <YAxis stroke="#6b7280" tick={{ fontSize: 12 }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="count"
-                  stroke="#10b981"
-                  strokeWidth={2}
-                  dot={{ fill: '#10b981', r: 4 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card className="border-gray-200">
-          <CardHeader>
-            <CardTitle className="text-base">Password Changes Per Day</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={passwordChangesData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="date" stroke="#6b7280" tick={{ fontSize: 12 }} />
-                <YAxis stroke="#6b7280" tick={{ fontSize: 12 }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                  }}
-                />
-                <Bar dataKey="count" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+        <StatCard title="Total Users" value={split.total} icon={Users} />
+        <StatCard title="Registered Users" value={split.registered} icon={UserCheck} />
+        <StatCard title="Guest Users" value={split.guest} icon={UserX} />
       </div>
 
-      <Card className="border-gray-200">
-        <CardHeader>
-          <CardTitle>Activity Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Event</TableHead>
-                <TableHead>Count</TableHead>
-                <TableHead>User Type</TableHead>
-                <TableHead>Auth Provider</TableHead>
-                <TableHead>Password Changed At</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {activityData.map((row, index) => (
-                <TableRow key={index}>
-                  <TableCell>{row.date}</TableCell>
-                  <TableCell>{row.event}</TableCell>
-                  <TableCell>{row.count}</TableCell>
-                  <TableCell>
-                    <Badge variant={row.userType === 'Registered' ? 'default' : 'secondary'}>
-                      {row.userType}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{row.authProvider}</TableCell>
-                  <TableCell>{row.passwordChangedAt}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <p className="text-xs text-gray-500 mt-4">
-            Based on aggregated user activity and audit logs
-          </p>
-        </CardContent>
-      </Card>
+      <ChartCard
+        title="Logins Per Day"
+        data={stats}
+        dataKey="logins"
+        color="#3b82f6"
+      />
+
+      <ChartCard
+        title="Registrations Per Day"
+        data={stats}
+        dataKey="registrations"
+        color="#10b981"
+      />
+
+      <ChartCard
+        title="Password Changes Per Day"
+        data={stats}
+        dataKey="password_changes"
+        color="#f59e0b"
+      />
     </div>
+  );
+}
+
+/* ================= HELPERS ================= */
+
+function StatCard({
+  title,
+  value,
+  icon: Icon,
+}: {
+  title: string;
+  value: number;
+  icon: any;
+}) {
+  return (
+    <Card className="border-gray-200">
+      <CardContent className="pt-6">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-sm text-gray-600 mb-1">{title}</p>
+            <p className="text-3xl font-semibold">{value}</p>
+          </div>
+          <div className="bg-blue-50 p-3 rounded-lg">
+            <Icon className="w-5 h-5 text-blue-600" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ChartCard({
+  title,
+  data,
+  dataKey,
+  color,
+}: {
+  title: string;
+  data: DailyStat[];
+  dataKey: 'logins' | 'registrations' | 'password_changes';
+  color: string;
+}) {
+  return (
+    <Card className="border-gray-200">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ResponsiveContainer width="100%" height={300}>
+          <LineChart data={data}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="date" />
+            <YAxis />
+            <Tooltip />
+            <Line
+              type="monotone"
+              dataKey={dataKey}
+              stroke={color}
+              strokeWidth={3}
+              dot={{ r: 4 }}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </CardContent>
+    </Card>
   );
 }

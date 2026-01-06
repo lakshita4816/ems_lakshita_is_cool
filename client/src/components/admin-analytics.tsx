@@ -1,263 +1,166 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
-import { Users, UserCheck, Activity, DollarSign, ShoppingCart, UserPlus, Key, RefreshCw, FileCheck, Award } from 'lucide-react';
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+import {
+  Users,
+  UserCheck,
+  Activity,
+  DollarSign,
+  ShoppingCart,
+  RefreshCw,
+} from 'lucide-react';
+import { apiGet } from '@/lib/api';
 
-const revenueTrendData = [
-  { month: 'Aug', revenue: 42000 },
-  { month: 'Sep', revenue: 48000 },
-  { month: 'Oct', revenue: 53000 },
-  { month: 'Nov', revenue: 61000 },
-  { month: 'Dec', revenue: 72000 },
-];
+/* ================= TYPES ================= */
 
-const signupMethodData = [
-  { name: 'Email', value: 156, color: '#3b82f6' },
-  { name: 'Google', value: 98, color: '#10b981' },
-];
+type OverviewResponse = {
+  success: boolean;
+  data: {
+    visitors_today: number;
+    logged_in_users_today: number;
+    active_users_now: number;
+    revenue_today: number;
+    orders_today: number;
+    refunds_today: number;
+  };
+};
 
-const topCertificationsData = [
-  { name: 'AWS Solutions Architect', sales: 45 },
-  { name: 'Google Cloud Professional', sales: 38 },
-  { name: 'Azure Developer', sales: 32 },
-  { name: 'CompTIA Security+', sales: 28 },
-  { name: 'CISSP', sales: 24 },
-];
+type RevenueTrendItem = {
+  month: string;
+  revenue: number;
+};
 
-const kpiData = [
-  {
-    title: 'Visitors Today',
-    value: '12,847',
-    subtext: 'Unique page views',
-    icon: Users,
-    color: 'text-blue-600',
-    bgColor: 'bg-blue-50',
-  },
-  {
-    title: 'Logged-in Users Today',
-    value: '3,421',
-    subtext: 'Active sessions',
-    icon: UserCheck,
-    color: 'text-green-600',
-    bgColor: 'bg-green-50',
-  },
-  {
-    title: 'Active Users Now',
-    value: '847',
-    subtext: 'Currently online',
-    icon: Activity,
-    color: 'text-orange-600',
-    bgColor: 'bg-orange-50',
-  },
-  {
-    title: 'Registrations Today',
-    value: '254',
-    subtext: 'New sign-ups',
-    icon: UserPlus,
-    color: 'text-purple-600',
-    bgColor: 'bg-purple-50',
-  },
-  {
-    title: 'Password Changes Today',
-    value: '18',
-    subtext: 'Security updates',
-    icon: Key,
-    color: 'text-indigo-600',
-    bgColor: 'bg-indigo-50',
-  },
-];
+type RevenueTrendResponse = {
+  success: boolean;
+  data: RevenueTrendItem[];
+};
 
-const secondRowKpiData = [
-  {
-    title: 'Orders Today',
-    value: '284',
-    subtext: 'Completed orders',
-    icon: ShoppingCart,
-    color: 'text-pink-600',
-    bgColor: 'bg-pink-50',
-  },
-  {
-    title: 'Revenue Today',
-    value: '$8,432',
-    subtext: 'Total sales',
-    icon: DollarSign,
-    color: 'text-emerald-600',
-    bgColor: 'bg-emerald-50',
-  },
-  {
-    title: 'Refunds Today',
-    value: '12',
-    subtext: '$342 refunded',
-    icon: RefreshCw,
-    color: 'text-red-600',
-    bgColor: 'bg-red-50',
-  },
-  {
-    title: 'Reviews Submitted',
-    value: '34',
-    subtext: 'For certification',
-    icon: FileCheck,
-    color: 'text-cyan-600',
-    bgColor: 'bg-cyan-50',
-  },
-  {
-    title: 'Certifications Sold',
-    value: '167',
-    subtext: 'This month',
-    icon: Award,
-    color: 'text-amber-600',
-    bgColor: 'bg-amber-50',
-  },
-];
+/* ================= COMPONENT ================= */
 
 export function AdminAnalytics() {
+  const [overview, setOverview] =
+    useState<OverviewResponse['data'] | null>(null);
+  const [revenueTrend, setRevenueTrend] = useState<RevenueTrendItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadAnalytics() {
+      try {
+        const [overviewRes, revenueRes] = await Promise.all([
+          apiGet<OverviewResponse>('/api/analytics/overview'),
+          apiGet<RevenueTrendResponse>('/api/analytics/revenue-trend'),
+        ]);
+
+        if (overviewRes.success) {
+          setOverview(overviewRes.data);
+        }
+
+        if (revenueRes.success) {
+          setRevenueTrend(revenueRes.data);
+        }
+      } catch (err) {
+        console.error('AdminAnalytics error:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadAnalytics();
+  }, []);
+
+  if (loading) {
+    return <div className="text-sm text-gray-500">Loading analytics…</div>;
+  }
+
+  if (!overview) {
+    return <div className="text-sm text-red-600">Failed to load analytics</div>;
+  }
+
   return (
     <div className="space-y-6">
-      {/* First Row KPI Cards */}
+      {/* KPI ROW */}
       <div className="grid grid-cols-5 gap-4">
-        {kpiData.map((kpi, index) => {
-          const Icon = kpi.icon;
-          return (
-            <Card key={index} className="border-gray-200">
-              <CardContent className="pt-6">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">{kpi.title}</p>
-                    <p className="text-3xl font-semibold mb-1">{kpi.value}</p>
-                    <p className="text-xs text-gray-500">{kpi.subtext}</p>
-                  </div>
-                  <div className={`${kpi.bgColor} p-3 rounded-lg`}>
-                    <Icon className={`w-5 h-5 ${kpi.color}`} />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+        <KpiCard title="Visitors Today" value={overview.visitors_today} icon={Users} />
+        <KpiCard title="Logged-in Users" value={overview.logged_in_users_today} icon={UserCheck} />
+        <KpiCard title="Active Users Now" value={overview.active_users_now} icon={Activity} />
+        <KpiCard title="Orders Today" value={overview.orders_today} icon={ShoppingCart} />
+        <KpiCard title="Revenue Today" value={`₹${overview.revenue_today}`} icon={DollarSign} />
       </div>
 
-      {/* Second Row KPI Cards */}
-      <div className="grid grid-cols-5 gap-4">
-        {secondRowKpiData.map((kpi, index) => {
-          const Icon = kpi.icon;
-          return (
-            <Card key={index} className="border-gray-200">
-              <CardContent className="pt-6">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">{kpi.title}</p>
-                    <p className="text-3xl font-semibold mb-1">{kpi.value}</p>
-                    <p className="text-xs text-gray-500">{kpi.subtext}</p>
-                  </div>
-                  <div className={`${kpi.bgColor} p-3 rounded-lg`}>
-                    <Icon className={`w-5 h-5 ${kpi.color}`} />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Charts Row */}
-      <div className="grid grid-cols-2 gap-4">
-        <Card className="border-gray-200">
-          <CardHeader>
-            <CardTitle>Google vs Email Signups (Today)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-center">
-              <ResponsiveContainer width="100%" height={250}>
-                <PieChart>
-                  <Pie
-                    data={signupMethodData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, value }) => `${name}: ${value}`}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {signupMethodData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="flex justify-center gap-6 mt-4">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-blue-500" />
-                <span className="text-sm text-gray-600">Email: 156 (61%)</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-green-500" />
-                <span className="text-sm text-gray-600">Google: 98 (39%)</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-gray-200">
-          <CardHeader>
-            <CardTitle>Top Certifications Sold (This Month)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={topCertificationsData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis type="number" stroke="#6b7280" />
-                <YAxis dataKey="name" type="category" width={150} stroke="#6b7280" tick={{ fontSize: 12 }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                  }}
-                />
-                <Bar dataKey="sales" fill="#f59e0b" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Revenue Trend Chart */}
+      {/* REVENUE TREND */}
       <Card className="border-gray-200">
         <CardHeader>
-          <CardTitle>Revenue Trend (Last 5 Months)</CardTitle>
+          <CardTitle>Revenue Trend (Last Months)</CardTitle>
         </CardHeader>
         <CardContent>
-          <ResponsiveContainer width="100%" height={350}>
-            <LineChart data={revenueTrendData}>
+          <ResponsiveContainer width="100%" height={320}>
+            <LineChart data={revenueTrend}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-              <XAxis dataKey="month" stroke="#6b7280" />
-              <YAxis stroke="#6b7280" />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'white',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                }}
-              />
+              <XAxis dataKey="month" />
+              <YAxis />
+              <Tooltip />
               <Line
                 type="monotone"
                 dataKey="revenue"
                 stroke="#3b82f6"
                 strokeWidth={3}
-                dot={{ fill: '#3b82f6', r: 5 }}
-                activeDot={{ r: 7 }}
+                dot={{ r: 4 }}
               />
             </LineChart>
           </ResponsiveContainer>
-          <p className="text-xs text-gray-500 mt-4">
-            Metrics are aggregated from backend analytics tables
-          </p>
+        </CardContent>
+      </Card>
+
+      {/* REFUNDS */}
+      <Card className="border-gray-200">
+        <CardHeader>
+          <CardTitle>Refunds Today</CardTitle>
+        </CardHeader>
+        <CardContent className="text-3xl font-semibold">
+          <div className="flex items-center gap-3">
+            <RefreshCw className="w-6 h-6 text-red-500" />
+            {overview.refunds_today}
+          </div>
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/* ================= KPI CARD ================= */
+
+function KpiCard({
+  title,
+  value,
+  icon: Icon,
+}: {
+  title: string;
+  value: number | string;
+  icon: any;
+}) {
+  return (
+    <Card className="border-gray-200">
+      <CardContent className="pt-6">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-sm text-gray-600 mb-1">{title}</p>
+            <p className="text-3xl font-semibold">{value}</p>
+          </div>
+          <div className="bg-blue-50 p-3 rounded-lg">
+            <Icon className="w-5 h-5 text-blue-600" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
